@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dado bugiardo</title>
+<meta name="description" content="Gioco multiplayer del dado bugiardo (Liar's Dice, Perudo) da giocare con gli amici, ognuno dal proprio telefono. Si crea un tavolo, gli altri entrano inquadrando un QR code, e a turno si rilancia, si dubita o si chiama calza sui dadi nascosti. C'è anche una modalità a un solo telefono da passarsi di mano. Tavolo color vinaccia con dadi avorio e dettagli ottone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#4a1020;--felt:#2e0b15;--card:#5c1628;--ink:#fbf1e4;--mute:#e2c6b4;--bone:#f7efe1;--pip:#231210;--acc:#f0b43c;--red:#e0364a;--line:rgba(255,255,255,.16)}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip;min-height:100vh;background:radial-gradient(120% 70% at 50% 0%,#6b1a2e 0%,var(--bg) 55%,#3a0c18 100%) fixed}
+h1,h2,h3,.slab{font-family:"Alfa Slab One",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;min-height:48px;border-radius:14px;border:1.5px solid var(--line);background:rgba(255,255,255,.06);padding:10px 16px;cursor:pointer;font-weight:800}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.38;cursor:not-allowed}
+.primary{background:var(--acc);border-color:var(--acc);color:#2a0c10}
+.danger{background:var(--red);border-color:var(--red);color:#fff}
+.ghost{background:transparent}
+input[type=text]{font:inherit;font-size:17px;color:var(--ink);background:var(--felt);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;width:100%;min-height:48px}
+label{font-weight:700;display:block;margin:0 0 6px}
+.top{display:flex;align-items:center;gap:10px;padding:10px 16px;max-width:620px;margin:0 auto}
+.top .slab{font-size:20px;flex:1;color:var(--acc)}
+#net{font-size:13px;color:var(--mute)}
+main{max-width:620px;margin:0 auto;padding:4px 16px 48px}
+.stack{display:grid;gap:14px}
+.hero{text-align:center;padding:18px 0 8px}
+.hero h1{font-size:clamp(38px,11vw,52px);margin-top:14px}
+.hero p{color:var(--mute);margin:10px auto 0;max-width:34ch}
+.tumble{display:flex;justify-content:center;gap:10px;height:96px;align-items:flex-end}
+.tumble .die{width:58px;height:58px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))}
+.tumble .die:nth-child(1){transform:rotate(-14deg) translateY(-10px)}.tumble .die:nth-child(2){transform:rotate(8deg) translateY(-28px)}.tumble .die:nth-child(3){transform:rotate(-4deg) translateY(-4px);width:72px;height:72px}.tumble .die:nth-child(4){transform:rotate(16deg) translateY(-22px)}.tumble .die:nth-child(5){transform:rotate(-9deg) translateY(-6px)}
+.panel{background:var(--felt);border:1px solid var(--line);border-radius:20px;padding:16px}
+.err{color:#ffb3bc;font-size:14px;margin:6px 0 0;min-height:1em}
+.muted{color:var(--mute)}
+.small{font-size:14px}
+.tables{display:grid;gap:8px}
+.trow{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:10px 12px}
+.trow div{flex:1}.trow b{display:block}
+.invite{background:var(--acc);color:#2a0c10;border-radius:20px;padding:16px;display:grid;gap:10px}
+.invite button{background:#2a0c10;color:var(--acc);border-color:#2a0c10}
+details.rules summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
+details.rules li{margin:6px 0}
+.die{width:44px;height:44px;display:block}
+.die rect{fill:var(--bone);stroke:rgba(0,0,0,.25);stroke-width:2}
+.die circle{fill:var(--pip)}.die circle.ace{fill:var(--red)}
+.die.hit rect{fill:var(--acc)}
+.die.dim{opacity:.32}
+.die.hid rect{fill:#7a2a3a;stroke:rgba(255,255,255,.25)}.die.hid text{fill:var(--bone);font:700 46px "Alfa Slab One",serif}
+.code{font-family:"Alfa Slab One",serif;font-size:44px;letter-spacing:.06em;color:var(--acc)}
+.qr{background:#fff;border-radius:18px;padding:14px;width:min(78vw,280px);aspect-ratio:1;margin:0 auto;display:grid;place-items:center}
+.qr img{width:100%;height:auto;image-rendering:pixelated}
+.center{text-align:center}
+.players{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.players li{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:10px 12px}
+.players li span{flex:1}
+.tag{white-space:nowrap;font-size:13px;background:rgba(255,255,255,.12);border-radius:99px;padding:2px 10px;font-weight:700}
+.tag.acc{background:var(--acc);color:#2a0c10}
+.switch{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:700;margin:0}
+.switch input{width:22px;height:22px;accent-color:var(--acc)}
+.opps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.opps li{background:var(--card);border-radius:14px;padding:8px 10px;border:2px solid transparent}
+.opps li.turn{border-color:var(--acc);box-shadow:0 0 0 3px rgba(240,180,60,.25)}
+.opps li.out{opacity:.4}
+.opps b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cubes{display:flex;gap:3px;margin-top:4px}
+.cube{width:13px;height:13px;border-radius:4px;background:var(--bone)}
+.cube.lost{background:transparent;border:1.5px dashed rgba(255,255,255,.3)}
+.status{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute)}
+.bidbox{background:var(--felt);border-radius:22px;padding:18px;text-align:center;border:1px solid var(--line)}
+.bidbox .big{display:flex;align-items:center;justify-content:center;gap:12px;font-family:"Alfa Slab One",serif;font-size:56px;line-height:1;margin:8px 0}
+.bidbox .big .die{width:64px;height:64px}
+.hist{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.hist span{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--mute);background:rgba(255,255,255,.06);border-radius:99px;padding:2px 8px 2px 10px}
+.hist .die{width:20px;height:20px}
+.mydice{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.mydice .die{width:56px;height:56px}
+.ctl{display:grid;gap:12px}
+.step{display:flex;align-items:center;justify-content:center;gap:14px}
+.step button{width:56px;font-size:26px;padding:0}
+.step output{font-family:"Alfa Slab One",serif;font-size:44px;min-width:2ch;text-align:center}
+.faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.faces button{padding:6px;display:grid;place-items:center;border-radius:12px}
+.faces button .die{width:100%;height:auto;max-width:48px}
+.faces button.on{border-color:var(--acc);background:rgba(240,180,60,.22)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wait{text-align:center;padding:22px 10px;font-size:18px}
+.wait b{color:var(--acc)}
+.verdict{font-family:"Alfa Slab One",serif;font-size:26px;line-height:1.15;text-align:center}
+.reveal{display:grid;gap:8px}
+.reveal li{list-style:none;background:var(--card);border-radius:14px;padding:8px 10px}
+.reveal ul{margin:0;padding:0;display:grid;gap:8px}
+.reveal .dd{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.reveal .dd .die{width:36px;height:36px}
+.warn{color:#ffb3bc;font-weight:700;font-size:14px}
+.cover{text-align:center;padding:40px 10px;display:grid;gap:16px;justify-items:center}
+.cover h2{font-size:34px}
+.hint{font-size:14px;color:var(--mute);text-align:center}
+.names{display:grid;gap:8px}
+.names div{display:flex;gap:8px}
+.names button{flex:none;width:48px;padding:0}
+.winner{text-align:center;padding:30px 0 10px}
+.winner h2{font-size:40px;color:var(--acc);margin-top:10px}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 1.2s ease-in-out infinite}@keyframes p{50%{opacity:.45}}}
+</style>
+</head>
+<body>
+<div class="top"><span class="slab">Dado bugiardo</span><span id="net"></span></div>
+<main id="app"><p class="muted">Caricamento…</p></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+const APP_URL=location.origin+location.pathname;
+const PEER_OPTS=window.PEER_OPTS||{debug:0};
+const PREFIX='dadobugiardo-v1-';
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const roll=n=>Array.from({length:n},()=>1+rnd(6));
+const rid=n=>Array.from({length:n},()=>'abcdefghijkmnpqrstuvwxyz23456789'[rnd(32)]).join('');
+const clone=o=>JSON.parse(JSON.stringify(o));
+const clean=s=>String(s||'').replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,14);
+const store={get(k){try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- dice drawing ---------- */
+const PIPS={1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],4:[[27,27],[73,27],[27,73],[73,73]],5:[[27,27],[73,27],[50,50],[27,73],[73,73]],6:[[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]]};
+const die=(v,c='')=>`<svg class="die ${c}" viewBox="0 0 100 100" role="img" aria-label="${v}"><rect x="4" y="4" width="92" height="92" rx="20"/>${PIPS[v].map(([x,y])=>`<circle ${v===1?'class="ace" r="14"':'r="9"'} cx="${x}" cy="${y}"/>`).join('')}</svg>`;
+const hidDie=()=>`<svg class="die hid" viewBox="0 0 100 100" aria-label="nascosto"><rect x="4" y="4" width="92" height="92" rx="20"/><text x="50" y="66" text-anchor="middle">?</text></svg>`;
+
+/* ---------- rules engine (pure, run by the table's host) ---------- */
+const alive=S=>S.P.filter(p=>p.n>0);
+const total=S=>S.P.reduce((a,p)=>a+p.n,0);
+const pi=(S,id)=>S.P.findIndex(p=>p.id===id);
+const nextIdx=(S,i)=>{for(let k=1;k<=S.P.length;k++){const j=(i+k)%S.P.length;if(S.P[j].n>0)return j}return i};
+const wild=S=>S.opt.wild&&!S.pal;
+function valid(S,q,f){
+  if(!(Number.isInteger(q)&&Number.isInteger(f)&&q>=1&&f>=1&&f<=6&&q<=total(S)))return false;
+  const b=S.b,w=wild(S);
+  if(!b)return !(w&&f===1);
+  if(S.pal)return f===b.f&&q>b.q;
+  if(!w)return q>b.q||(q===b.q&&f>b.f);
+  if(b.f!==1&&f!==1)return q>b.q||(q===b.q&&f>b.f);
+  if(b.f!==1)return q>=Math.ceil(b.q/2);
+  if(f===1)return q>b.q;
+  return q>=b.q*2+1;
+}
+const minQ=(S,f)=>{for(let q=1;q<=total(S);q++)if(valid(S,q,f))return q;return 0};
+const isHit=(S,d,f)=>d===f||(wild(S)&&f!==1&&d===1);
+function count(S,dice,f){let c=0;for(const id in dice)for(const d of dice[id]||[])if(isHit(S,d,f))c++;return c}
+function newGame(S){S.P.forEach(p=>{p.n=5;p.pu=false;p.left=false});S.r=0;S.t=rnd(S.P.length);S.win=null;S.palNext=false;newRound(S)}
+function newRound(S){S.r++;S.b=null;S.h=[];S.nb=0;S.res=null;S.ch=null;S.ph='bid';S.pal=!!S.palNext;S.palNext=false;if(S.P[S.t].n===0)S.t=nextIdx(S,S.t)}
+function act(S,id,a){
+  const i=pi(S,id);if(i<0)return false;
+  if(a.t==='next'){if(S.ph!=='result')return false;newRound(S);return true}
+  if(S.ph!=='bid'||S.t!==i)return false;
+  if(a.t==='bid'){const q=+a.q,f=+a.f;if(!valid(S,q,f))return false;S.b={q,f,by:id};S.h.push({by:id,q,f});if(S.h.length>8)S.h.shift();S.nb++;S.t=nextIdx(S,i);return true}
+  if(!S.b)return false;
+  if(a.t==='doubt'||(a.t==='calza'&&S.opt.calza&&S.b.by!==id)){S.ph='reveal';S.ch={k:a.t,by:id};return true}
+  return false;
+}
+function resolve(S,dice,salts){
+  const b=S.b,c=S.ch,cnt=count(S,dice,b.f);
+  const res={k:c.k,by:c.by,b:{...b},cnt,dice:{},s:{}};
+  for(const p of S.P)if(p.n>0){res.dice[p.id]=dice[p.id]||null;if(salts&&salts[p.id])res.s[p.id]=salts[p.id]}
+  let who,delta=-1;
+  if(c.k==='doubt')who=cnt>=b.q?c.by:b.by;
+  else{who=c.by;if(cnt===b.q)delta=1}
+  const i=pi(S,who),p=S.P[i];
+  p.n=Math.max(0,Math.min(5,p.n+delta));
+  res.who=who;res.d=delta;S.res=res;
+  S.palNext=!!(S.opt.pal&&delta<0&&p.n===1&&!p.pu&&alive(S).length>2);
+  if(S.palNext)p.pu=true;
+  S.t=p.n>0?i:nextIdx(S,i);
+  const al=alive(S);
+  if(al.length<=1){S.ph='end';S.win=al[0]?al[0].id:null}else S.ph='result';
+}
+
+/* ---------- session state ---------- */
+const me={pid:'p'+rid(7),nm:'',tb:null};
+let my={code:'',r:0,d:[],s:''},mode='home',S=null,isHost=false,lastS=null,hostSeen=Date.now(),local=null;
+function restore(saved){
+  if(!saved||typeof saved!=='object')return;
+  if(typeof saved.pid==='string')me.pid=saved.pid;
+  me.nm=clean(saved.nm);me.tb=typeof saved.tb==='string'?saved.tb:null;
+  if(saved.my&&Array.isArray(saved.my.d))my=saved.my;
+  mode=saved.mode==='online'&&me.tb?'online':saved.mode==='local'&&saved.local?'local':'home';
+  if(okS(saved.hostS)&&saved.hostS.host===me.pid&&saved.hostS.code===me.tb){S=saved.hostS;isHost=true;lastS=S}
+  local=saved.local||null;
+}
+const snap=()=>({pid:me.pid,nm:me.nm,tb:me.tb,my,mode,hostS:isHost?S:null,local});
+let room=null,conn=false,netErr='',mine={id:me.pid},ak=Date.now();
+const commits={},verified={},seenAt={};let revealT=0;
+let sel={key:'',q:1,f:2},cur='',err='';
+const hashCode=(/^#([a-z2-9]{4})$/.exec(location.hash)||/[?&]t=([a-z2-9]{4})\b/.exec(location.search)||[])[1]||null;
+
+function save(){store.set('dbug',snap())}
+function setP(p){for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k]}if(room)room.presence(p).catch(()=>{})}
+function pres(){const m={};if(room)for(const p of room.peers()){const x=p.presence;if(!p.sameTab&&x&&typeof x.id==='string')m[x.id]=x}m[me.pid]=mine;return m}
+const okS=s=>s&&typeof s==='object'&&typeof s.code==='string'&&typeof s.v==='number'&&s.opt&&Array.isArray(s.P)&&s.P.every(p=>p&&typeof p.id==='string'&&typeof p.nm==='string'&&Number.isInteger(p.n));
+function hostState(){let best=null;if(room)for(const p of room.peers()){if(p.sameTab)continue;const st=p.presence&&p.presence.st;if(okS(st)&&st.code===me.tb&&(!best||st.v>best.v))best=st}return best}
+function publish(){S.v++;setP({st:clone(S)});save()}
+
+async function hash(id,r,d,s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode([id,r,d.join(''),s].join('|')));return [...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return null}}
+
+/* ---------- online sync ---------- */
+function sync(){
+  if(mode!=='online'||!me.tb)return;
+  const hs=hostState(),now=Date.now();
+  if(isHost&&hs&&hs.v>S.v){isHost=false;setP({st:null})}
+  if(!isHost){
+    if(hs){S=hs;lastS=hs;hostSeen=now}
+  }
+  for(const [id,x] of Object.entries(pres()))if(x.cm&&typeof x.cm.h==='string'&&Number.isInteger(x.cm.r)){const k=id+':'+x.cm.r;if(!(k in commits))commits[k]=x.cm.h}
+  if(isHost)hostTick();
+  playerTick();
+  render();
+}
+function hostTick(){
+  const pm=pres(),now=Date.now();let ch=false;
+  S.ak=S.ak||{};
+  const here=id=>!!(pm[id]&&pm[id].tb===S.code);
+  for(const id in pm)if(here(id))seenAt[id]=now;
+  if(S.ph==='lobby'){
+    const n0=S.P.length;
+    S.P=S.P.filter(p=>p.id===me.pid||here(p.id)||now-(seenAt[p.id]??=now)<8000);
+    if(S.P.length!==n0)ch=true;
+    for(const id in pm){if(!here(id)||typeof pm[id].nm!=='string')continue;const nm=clean(pm[id].nm)||'Giocatore';const p=S.P.find(p=>p.id===id);if(p){if(p.nm!==nm){p.nm=nm;ch=true}}else if(S.P.length<8){S.P.push({id,nm,n:5});ch=true}}
+  }else{
+    S.P.forEach((p,i)=>{if(p.n>0&&p.id!==me.pid&&!here(p.id)&&now-(seenAt[p.id]??=now)>20000){p.n=0;p.left=true;ch=true;if(S.t===i&&S.ph==='bid')S.t=nextIdx(S,i)}});
+    if(ch&&S.ph!=='end'){const al=alive(S);if(al.length<=1){S.ph='end';S.win=al[0]?al[0].id:null}}
+  }
+  for(const id in pm){
+    const a=pm[id].a;
+    if(!a||typeof a.k!=='number'||!here(id)||(S.ak[id]||0)>=a.k)continue;
+    S.ak[id]=a.k;
+    if(a.r!==S.r||(a.t!=='next'&&a.nb!==S.nb))continue;
+    if(act(S,id,a))ch=true;
+  }
+  if(S.ph==='reveal'){
+    revealT=revealT||now;
+    const dice={},salts={};let all=true;
+    for(const p of alive(S)){const rv=pm[p.id]&&pm[p.id].rv;
+      if(rv&&rv.r===S.r&&Array.isArray(rv.d)&&rv.d.length===p.n&&rv.d.every(x=>Number.isInteger(x)&&x>=1&&x<=6)){dice[p.id]=rv.d;if(typeof rv.s==='string')salts[p.id]=rv.s.slice(0,16)}
+      else all=false}
+    if(all||now-revealT>20000){resolve(S,dice,salts);revealT=0;ch=true}
+  }else revealT=0;
+  if(ch)publish();
+}
+function playerTick(){
+  if(!S||S.ph==='lobby'||S.ph==='end')return;
+  const p=S.P.find(p=>p.id===me.pid);if(!p||p.n===0)return;
+  if((my.code!==S.code||my.r!==S.r)&&S.ph==='bid'){
+    my={code:S.code,r:S.r,d:roll(p.n),s:rid(10)};save();
+    setP({rv:null});
+    const m=my;hash(me.pid,m.r,m.d,m.s).then(h=>{if(h&&my===m)setP({cm:{r:m.r,h}})});
+  }
+  if(S.ph==='reveal'&&my.code===S.code&&my.r===S.r&&!(mine.rv&&mine.rv.r===S.r))setP({rv:{r:S.r,d:my.d,s:my.s}});
+}
+function doAct(a){
+  if(mode==='local')return localAct(a);
+  setP({a:{...a,k:++ak,r:S.r,nb:S.nb}});
+  sync();
+}
+
+/* ---------- actions ---------- */
+function createTable(){
+  const code=rid(4);
+  me.tb=code;mode='online';isHost=true;
+  S={code,v:0,host:me.pid,ph:'lobby',opt:{wild:true,pal:true,calza:true},P:[{id:me.pid,nm:me.nm,n:5}],r:0,t:0,b:null,h:[],nb:0,ak:{}};
+  lastS=S;setP({nm:me.nm,tb:code,a:null,rv:null,cm:null});publish();openHub(code,true);render();
+}
+function joinTable(code){
+  me.tb=code;mode='online';isHost=false;S=null;lastS=null;hostSeen=Date.now();
+  setP({nm:me.nm,tb:code,st:null,a:null,rv:null,cm:null});save();openClient();render();
+}
+function leave(){
+  if(mode==='online'){me.tb=null;isHost=false;S=null;lastS=null;setP({tb:null,st:null,a:null,rv:null,cm:null});closeNet()}
+  mode='home';local=null;save();render();
+}
+function needName(){
+  const v=clean($('#nm')&&$('#nm').value);
+  if(!v){err='Scrivi il tuo nome per entrare.';const e=$('#nmerr');if(e)e.textContent=err;$('#nm')&&$('#nm').focus();return false}
+  me.nm=v;setP({nm:v});save();return true;
+}
+
+/* ---------- local (one phone) mode ---------- */
+function localStart(){
+  const names=local.names.map(clean).filter(Boolean);
+  if(names.length<2){err='Servono almeno 2 giocatori.';render();return}
+  const L={code:'local',v:0,host:null,ph:'lobby',opt:local.opt,P:names.map((nm,i)=>({id:'l'+i,nm,n:5})),r:0,t:0,b:null,h:[],nb:0};
+  newGame(L);local.S=L;rollAll();local.show=null;err='';save();render();
+}
+function rollAll(){local.D={};for(const p of local.S.P)if(p.n>0)local.D[p.id]=roll(p.n)}
+function localAct(a){
+  const L=local.S,id=L.P[L.t]&&L.P[L.t].id;
+  if(a.t==='next'){if(L.ph!=='result')return;newRound(L);rollAll();local.show=null}
+  else if(act(L,id,a)){if(L.ph==='reveal')resolve(L,local.D);local.show=null}
+  save();render();
+}
+
+/* ---------- rendering ---------- */
+const nmOf=(T,id)=>esc((T.P.find(p=>p.id===id)||{}).nm||'?');
+const rulesHTML=`<details class="rules panel"><summary>Come si gioca</summary><ol class="small">
+<li>Ognuno ha 5 dadi nascosti. Si lanciano tutti insieme all'inizio di ogni round.</li>
+<li>A turno si dichiara quanti dadi di un certo valore ci sono <b>in tutto il tavolo</b>: “quattro 5”.</li>
+<li>Chi viene dopo rilancia (più dadi, oppure stessa quantità e valore più alto) o dice <b>Dubito!</b></li>
+<li>Al dubbio si scoprono i dadi: se la puntata era vera perde un dado chi ha dubitato, altrimenti chi l'ha fatta.</li>
+<li><b>Gli 1 (assi) sono jolly</b>. Puntare sugli assi dimezza la quantità (arrotondata per eccesso); tornare dagli assi chiede il doppio più uno. Non si apre un round con gli assi.</li>
+<li><b>Calza!</b>: dici che la puntata è esatta. Se hai ragione recuperi un dado, altrimenti lo perdi.</li>
+<li><b>Palifico</b>: quando qualcuno scende a un dado, il round dopo gli assi non sono jolly e il valore non si può cambiare.</li>
+<li>Vince chi resta con almeno un dado.</li></ol></details>`;
+
+function render(){
+  const net=$('#net');
+  if(net)net.textContent=mode==='online'&&!conn?(netErr==='down'?'● senza internet?':'● mi collego…'):'';
+  if(mode==='home')return renderHome();
+  if(mode==='local')return local&&local.S?renderGame(local.S,true):renderLocalSetup();
+  if(!S){cur='waitS';app.innerHTML=`<div class="stack"><div class="wait pulse">${netErr==='notfound'?`Il tavolo <b>${esc(me.tb.toUpperCase())}</b> non risponde`:`Cerco il tavolo <b>${esc(me.tb.toUpperCase())}</b>`}…</div><p class="hint">${netErr==='notfound'?'Controlla il codice. Chi ha creato il tavolo deve tenere la pagina aperta, con lo schermo acceso: riprovo da solo.':'Chi ha creato il tavolo deve tenere la pagina aperta.'}</p><button id="leave" class="ghost">Esci</button></div>`;return}
+  if(S.ph==='lobby')return renderLobby();
+  renderGame(S,false);
+}
+function renderHome(){
+  if(cur!=='home'){
+    cur='home';
+    app.innerHTML=`<div class="stack">
+<div class="hero"><div class="tumble">${die(3)}${die(6)}${die(1)}${die(5)}${die(2)}</div><h1>Dado bugiardo</h1><p>Bluffa sui dadi che non vedi. Ognuno gioca dal proprio telefono, seduti allo stesso tavolo.</p></div>
+<div id="inv"></div>
+<div><label for="nm">Il tuo nome</label><input type="text" id="nm" maxlength="14" autocomplete="nickname" value="${esc(me.nm)}"><p class="err" id="nmerr"></p></div>
+<button id="create" class="primary">Crea un tavolo</button>
+<div class="panel stack"><label for="jc" style="margin:0">Hai un codice tavolo?</label><div style="display:flex;gap:8px"><input type="text" id="jc" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.15em"><button id="joinc" style="flex:none">Entra</button></div><p class="err" id="jcerr"></p></div>
+<button id="solo" class="ghost">Gioca su un solo telefono</button>
+${rulesHTML}</div>`;
+  }
+  renderTables();
+}
+function renderTables(){
+  const inv=$('#inv');if(!inv)return;
+  inv.innerHTML=hashCode?`<div class="invite"><b class="slab" style="font-size:22px">Sei invitato al tavolo ${esc(hashCode.toUpperCase())}</b><span>Scrivi il tuo nome qui sotto ed entra.</span><button data-join="${esc(hashCode)}">Entra nel tavolo</button></div>`:'';
+}
+const qrCache={};
+function qrImg(code){
+  if(!APP_URL||typeof QRCode==='undefined')return '';
+  if(!qrCache[code]){const d=document.createElement('div');try{new QRCode(d,{text:APP_URL+'?t='+code,width:512,height:512,colorDark:'#2e0b15',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});const c=d.querySelector('canvas');qrCache[code]=c?c.toDataURL('image/png'):''}catch(e){qrCache[code]=''}}
+  return qrCache[code]?`<div class="qr"><img alt="QR code per entrare nel tavolo" src="${qrCache[code]}"></div>`:'';
+}
+function renderLobby(){
+  cur='lobby';
+  const host=S.host===me.pid,inT=S.P.some(p=>p.id===me.pid);
+  const qr=qrImg(S.code);
+  app.innerHTML=`<div class="stack">
+<div class="center"><span class="muted">Tavolo</span><div class="code">${esc(S.code.toUpperCase())}</div></div>
+${qr?qr+`<p class="hint">Fate inquadrare questo codice agli amici con la fotocamera del telefono.</p>`:`<p class="hint">Gli amici aprono questa pagina e toccano il tavolo ${esc(S.code.toUpperCase())}.</p>`}
+<div class="panel stack"><h3 style="font-size:20px">Al tavolo (${S.P.length}/8)</h3><ul class="players">${S.P.map(p=>`<li><span>${esc(p.nm)}</span>${p.id===S.host?'<span class="tag acc">crea il tavolo</span>':''}${p.id===me.pid?'<span class="tag">tu</span>':''}</li>`).join('')}</ul>
+${inT?'':'<p class="warn">Il tavolo è pieno o non ti ha ancora visto: aspetta qualche secondo.</p>'}</div>
+<div class="panel stack"><h3 style="font-size:20px">Regole</h3>
+${[['wild','Gli 1 sono jolly'],['pal','Round palifico a un dado'],['calza','Si può chiamare calza']].map(([k,l])=>`<label class="switch"><input type="checkbox" data-opt="${k}" ${S.opt[k]?'checked':''} ${host?'':'disabled'}>${l}</label>`).join('')}</div>
+${host?`<button id="start" class="primary" ${S.P.length<2?'disabled':''}>${S.P.length<2?'Aspetta almeno un altro giocatore':'Inizia la partita'}</button>`:`<p class="wait">Aspettiamo che <b>${nmOf(S,S.host)}</b> inizi la partita.</p>`}
+<button id="leave" class="ghost">Esci dal tavolo</button></div>`;
+}
+function renderLocalSetup(){
+  if(!local)local={names:[me.nm||'',''],opt:{wild:true,pal:true,calza:true}};
+  cur='lsetup';
+  app.innerHTML=`<div class="stack"><h2 style="font-size:30px">Un solo telefono</h2><p class="muted">Vi passate il telefono: ognuno guarda i propri dadi solo quando tocca a lui.</p>
+<div class="panel stack"><div class="names">${local.names.map((n,i)=>`<div><input type="text" id="ln${i}" data-ln="${i}" maxlength="14" placeholder="Giocatore ${i+1}" aria-label="Nome giocatore ${i+1}" value="${esc(n)}">${local.names.length>2?`<button data-rm="${i}" aria-label="Togli giocatore ${i+1}">✕</button>`:''}</div>`).join('')}</div>
+${local.names.length<8?'<button id="addp" class="ghost">Aggiungi giocatore</button>':''}</div>
+<div class="panel stack">${[['wild','Gli 1 sono jolly'],['pal','Round palifico a un dado'],['calza','Si può chiamare calza']].map(([k,l])=>`<label class="switch"><input type="checkbox" data-lopt="${k}" ${local.opt[k]?'checked':''}>${l}</label>`).join('')}</div>
+<p class="err">${esc(err)}</p>
+<button id="lstart" class="primary">Inizia la partita</button><button id="leave" class="ghost">Indietro</button></div>`;
+}
+function oppsHTML(T,viewer){
+  return `<ul class="opps">${T.P.map((p,i)=>`<li class="${T.t===i&&T.ph==='bid'?'turn':''} ${p.n===0?'out':''}"><b>${esc(p.nm)}${p.id===viewer?' (tu)':''}</b><div class="cubes">${Array.from({length:5},(_,k)=>`<i class="cube ${k<p.n?'':'lost'}"></i>`).join('')}</div>${p.left?'<span class="small muted">uscito</span>':p.n===0?'<span class="small muted">eliminato</span>':''}</li>`).join('')}</ul>`;
+}
+function bidHTML(T){
+  const b=T.b;
+  return `<div class="bidbox">${b?`<span class="muted">${nmOf(T,b.by)} dice che ci sono almeno</span><div class="big">${b.q} <span style="font-size:36px">×</span> ${die(b.f)}</div>`:`<div class="slab" style="font-size:24px;padding:10px 0">Nessuna puntata</div><span class="muted">Apre ${nmOf(T,T.P[T.t].id)}${wild(T)?' · non si apre con gli 1':''}</span>`}
+${T.h.length>1?`<div class="hist">${T.h.slice(0,-1).map(h=>`<span>${h.q}× ${die(h.f)}</span>`).join('')}</div>`:''}</div>`;
+}
+function controlsHTML(T,id,dice){
+  const key=T.code+T.r+':'+T.nb;
+  if(sel.key!==key){
+    let f=T.b?T.b.f:([2,3,4,5,6].sort((a,b)=>dice.filter(d=>isHit(T,d,b)).length-dice.filter(d=>isHit(T,d,a)).length)[0]||2);
+    if(!minQ(T,f))f=[2,3,4,5,6,1].find(x=>minQ(T,x))||f;
+    sel={key,f,q:minQ(T,f)||1};
+  }
+  const ok=valid(T,sel.q,sel.f),others=total(T)-dice.length;
+  const exp=dice.filter(d=>isHit(T,d,sel.f)).length+others*(wild(T)&&sel.f!==1?1/3:1/6);
+  return `<div class="panel ctl"><div class="center slab" style="font-size:20px">Tocca a te</div>
+<div class="step"><button data-q="-1" aria-label="Meno">−</button><output>${sel.q}</output><button data-q="1" aria-label="Più">+</button></div>
+<div class="faces">${[1,2,3,4,5,6].map(f=>`<button data-f="${f}" class="${f===sel.f?'on':''}" ${minQ(T,f)?'':'disabled'} aria-label="Valore ${f}">${die(f)}</button>`).join('')}</div>
+<p class="hint">In media ce ne sono circa ${exp.toFixed(1).replace('.',',')} su ${total(T)} dadi${T.pal?' · round palifico':''}.</p>
+<button id="bid" class="primary" ${ok?'':'disabled'}>Rilancia: ${sel.q} × ${sel.f}</button>
+<div class="${T.opt.calza?'row2':''}"><button id="doubt" class="danger" ${T.b?'':'disabled'} style="width:100%">Dubito!</button>${T.opt.calza?`<button id="calza" ${T.b&&T.b.by!==id?'':'disabled'}>Calza!</button>`:''}</div></div>`;
+}
+function resultHTML(T,isLocal){
+  const r=T.res,f=r.b.f;
+  let v;
+  if(r.k==='doubt')v=r.cnt>=r.b.q?`${nmOf(T,r.b.by)} diceva il vero: ${nmOf(T,r.by)} perde un dado`:`${nmOf(T,r.b.by)} bluffava e perde un dado`;
+  else v=r.d>0?`Calza perfetta! ${nmOf(T,r.by)} recupera un dado`:`Calza sbagliata: ${nmOf(T,r.by)} perde un dado`;
+  const loser=T.P.find(p=>p.id===r.who);
+  if(loser&&loser.n===0)v+=` ed è eliminato`;
+  if(!isLocal)verify(T);
+  const rows=Object.keys(r.dice).map(id=>{
+    const d=r.dice[id],k=id+':'+T.r,bad=verified[k]===false;
+    return `<li><b>${nmOf(T,id)}</b>${bad?' <span class="warn">ha cambiato i dadi!</span>':''}<div class="dd">${Array.isArray(d)?d.map(x=>die(x,isHit(T,x,f)?'hit':'dim')).join(''):'<span class="muted small">non ha scoperto i dadi in tempo</span>'}</div></li>`}).join('');
+  return `<div class="stack"><div class="bidbox"><span class="muted">${nmOf(T,r.by)} ha detto ${r.k==='doubt'?'“Dubito!”':'“Calza!”'} su ${r.b.q} × ${f}</span><div class="big">${r.cnt} <span style="font-size:36px">×</span> ${die(f)}</div><span class="muted">sul tavolo${wild(T)&&f!==1?', contando gli 1':''}</span></div>
+<p class="verdict">${v}</p>${T.palNext?`<p class="center tag acc" style="justify-self:center">Prossimo round: palifico per ${nmOf(T,r.who)}</p>`:''}
+<div class="reveal"><ul>${rows}</ul></div>
+<button id="next" class="primary">Prossimo round</button></div>`;
+}
+function verify(T){
+  const r=T.res;
+  for(const id in r.dice){const k=id+':'+T.r,d=r.dice[id];if(k in verified||!Array.isArray(d)||!commits[k]||!r.s[id])continue;verified[k]=null;
+    hash(id,T.r,d,r.s[id]).then(h=>{if(h){verified[k]=h===commits[k];if(!verified[k])render()}})}
+}
+function renderGame(T,isLocal){
+  cur='game';
+  let viewer,dice;
+  if(isLocal){
+    const tp=T.P[T.t];
+    if(T.ph==='bid'&&local.show!==tp.id){
+      app.innerHTML=`<div class="stack">${oppsHTML(T,null)}${T.b?bidHTML(T):''}<div class="cover"><span class="muted">Round ${T.r}${T.pal?' · palifico':''}</span><h2>Passa il telefono a ${esc(tp.nm)}</h2><button id="show" class="primary">Sono ${esc(tp.nm)}: mostra i miei dadi</button></div><button id="leave" class="ghost">Chiudi la partita</button></div>`;
+      return;
+    }
+    viewer=tp.id;dice=local.D[viewer]||[];
+  }else{viewer=me.pid;dice=my.code===T.code&&my.r===T.r?my.d:[]}
+  const meP=T.P.find(p=>p.id===viewer),playing=meP&&meP.n>0;
+  let body='';
+  if(T.ph==='end'){
+    const host=isLocal||T.host===me.pid;
+    body=`<div class="winner"><div class="tumble">${die(1)}${die(1)}${die(1)}</div><span class="muted">Ha vinto</span><h2>${T.win?nmOf(T,T.win):'nessuno'}</h2></div>
+${host?`<button id="again" class="primary">Rivincita</button>`:`<p class="hint">${nmOf(T,T.host)} può far partire la rivincita.</p>`}`;
+  }else if(T.ph==='result')body=resultHTML(T,isLocal);
+  else if(T.ph==='reveal'){
+    const pm=isLocal?{}:pres();
+    const miss=alive(T).filter(p=>!(pm[p.id]&&pm[p.id].rv&&pm[p.id].rv.r===T.r)).map(p=>esc(p.nm));
+    body=`${bidHTML(T)}<div class="wait"><b>${nmOf(T,T.ch.by)}</b> dice ${T.ch.k==='doubt'?'“Dubito!”':'“Calza!”'}<div class="pulse muted small" style="margin-top:8px">Scopriamo i dadi…${miss.length?' aspetto '+miss.join(', '):''}</div></div>`;
+  }else{
+    const turn=T.P[T.t].id===viewer;
+    body=bidHTML(T)+(playing?`<div class="panel"><div class="small muted center" style="margin-bottom:8px">I tuoi dadi</div><div class="mydice">${dice.length?dice.map(d=>die(d)).join(''):hidDie()}</div></div>`:'<p class="hint">Stai guardando la partita.</p>')+
+      (turn&&playing&&dice.length?controlsHTML(T,viewer,dice):`<p class="wait">Tocca a <b>${nmOf(T,T.P[T.t].id)}</b></p>`);
+  }
+  app.innerHTML=`<div class="stack"><div class="status"><span class="tag">Round ${T.r}</span>${T.pal?'<span class="tag acc">Palifico: gli 1 non sono jolly</span>':''}<span>${total(T)} dadi in gioco</span>${isLocal?'':`<span>· tavolo ${esc(T.code.toUpperCase())}</span>`}</div>${oppsHTML(T,isLocal?viewer:me.pid)}${body}
+<button id="leave" class="ghost">${isLocal?'Chiudi la partita':'Esci dal tavolo'}</button></div>`;
+}
+
+/* ---------- events ---------- */
+app.addEventListener('click',e=>{
+  const b=e.target.closest('button,input[type=checkbox]');if(!b||b.disabled)return;
+  const d=b.dataset;
+  wake();
+  if(b.id==='create'){if(needName())createTable()}
+  else if(b.id==='joinc'){const c=($('#jc').value||'').trim().toLowerCase();if(!/^[a-z2-9]{4}$/.test(c)){$('#jcerr').textContent='Il codice è di 4 caratteri, lo trovi sul telefono di chi ha creato il tavolo.';return}if(needName())joinTable(c)}
+  else if(d.join){if(needName())joinTable(d.join)}
+  else if(b.id==='solo'){mode='local';local=null;err='';render()}
+  else if(b.id==='leave')leave();
+  else if(b.id==='start'&&isHost&&S.ph==='lobby'&&S.P.length>=2){newGame(S);publish();sync()}
+  else if(d.opt&&isHost&&S&&S.ph==='lobby'){S.opt[d.opt]=b.checked;publish();render()}
+  else if(d.lopt){local.opt[d.lopt]=b.checked;save()}
+  else if(b.id==='addp'){local.names.push('');render();const i=$('#ln'+(local.names.length-1));i&&i.focus()}
+  else if(d.rm){local.names.splice(+d.rm,1);render()}
+  else if(b.id==='lstart')localStart();
+  else if(b.id==='show'){local.show=local.S.P[local.S.t].id;render()}
+  else if(d.q){const T=mode==='local'?local.S:S;sel.q=Math.max(1,Math.min(total(T),sel.q+ +d.q));render()}
+  else if(d.f){const T=mode==='local'?local.S:S;sel.f=+d.f;if(!valid(T,sel.q,sel.f))sel.q=minQ(T,sel.f)||sel.q;render()}
+  else if(b.id==='bid')doAct({t:'bid',q:sel.q,f:sel.f});
+  else if(b.id==='doubt')doAct({t:'doubt'});
+  else if(b.id==='calza')doAct({t:'calza'});
+  else if(b.id==='next')doAct({t:'next'});
+  else if(b.id==='again'){
+    if(mode==='local'){newGame(local.S);rollAll();local.show=null;save();render()}
+    else if(isHost){const pm=pres();S.P=S.P.filter(p=>p.id===me.pid||(pm[p.id]&&pm[p.id].tb===S.code));S.P.forEach(p=>p.left=false);newGame(S);publish();sync()}
+  }
+});
+app.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.ln!==undefined&&local){local.names[+t.dataset.ln]=t.value;save()}
+  if(t.id==='nm'){const e2=$('#nmerr');if(e2)e2.textContent=''}
+});
+app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='jc'){e.preventDefault();$('#joinc').click()}if(e.key==='Enter'&&e.target.id==='nm'){e.preventDefault();if(needName())hashCode?joinTable(hashCode):createTable()}});
+
+/* ---------- network: phones talk directly (WebRTC via PeerJS) ----------
+   The phone that creates the table is the hub: everyone sends it their state
+   and it sends everyone the whole table. No accounts, no server of our own. */
+let net=null,others={},peersCache=[],bTimer=0,wl=null;
+function rebuild(){peersCache=Object.entries(others).map(([k,p])=>({peer:k,sameTab:false,presence:p}))}
+room={presence:async()=>{if(!net)return;if(net.hub)bcast();else if(net.c&&net.c.open)try{net.c.send({t:'p',p:mine})}catch(e){}},peers:()=>peersCache};
+function bcast(){if(bTimer)return;bTimer=setTimeout(()=>{bTimer=0;if(!net||!net.hub)return;const m={...net.pres};if(net.p.id)m[net.p.id]=mine;for(const c of net.conns.values())if(c.open)try{c.send({t:'all',m})}catch(e){}},40)}
+function closeNet(){if(net){try{net.p.destroy()}catch(e){}}net=null;others={};rebuild();conn=false}
+function mkPeer(id){if(typeof Peer==='undefined'){netErr='nolib';render();return null}return id?new Peer(id,PEER_OPTS):new Peer(PEER_OPTS)}
+function openHub(code,fresh){
+  closeNet();const p=mkPeer(PREFIX+code);if(!p)return;
+  const n=net={p,hub:true,conns:new Map(),pres:{}};
+  p.on('open',()=>{conn=true;netErr='';render();bcast()});
+  p.on('connection',c=>{
+    c.on('open',()=>{n.conns.set(c.peer,c);bcast()});
+    c.on('data',m=>{if(net!==n||!m||m.t!=='p'||!m.p||typeof m.p!=='object'||Array.isArray(m.p))return;const x={...m.p};delete x.st;n.pres[c.peer]=x;others={...n.pres};rebuild();bcast();sync()});
+    const gone=()=>{if(net!==n)return;n.conns.delete(c.peer);delete n.pres[c.peer];others={...n.pres};rebuild();bcast();sync()};
+    c.on('close',gone);c.on('error',gone);
+  });
+  p.on('disconnected',()=>{if(net===n&&!p.destroyed)setTimeout(()=>{try{p.reconnect()}catch(e){}},1500)});
+  p.on('error',e=>{if(net!==n)return;
+    if(e.type==='unavailable-id'){
+      if(fresh&&S&&S.ph==='lobby'&&S.P.length===1){const c2=rid(4);me.tb=c2;S.code=c2;setP({tb:c2});publish();openHub(c2,true);render()}
+      else setTimeout(()=>{if(net===n)openHub(code,false)},3000);
+    }else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'){conn=false;netErr='down';render();setTimeout(()=>{if(net===n)openHub(code,false)},4000)}
+  });
+}
+function openClient(){
+  closeNet();const p=mkPeer();if(!p)return;
+  const n=net={p,hub:false,c:null};
+  p.on('open',()=>dial(n));
+  p.on('error',e=>{if(net!==n)return;
+    if(e.type==='peer-unavailable'){netErr='notfound';conn=false;render();setTimeout(()=>{if(net===n&&!(n.c&&n.c.open))dial(n)},3000)}
+    else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'){netErr='down';conn=false;render();setTimeout(()=>{if(net===n)openClient()},4000)}
+  });
+  p.on('disconnected',()=>{if(net===n&&!p.destroyed)setTimeout(()=>{try{p.reconnect()}catch(e){}},1500)});
+}
+function dial(n){
+  if(net!==n||!me.tb)return;
+  const c=n.p.connect(PREFIX+me.tb,{reliable:true});n.c=c;
+  c.on('open',()=>{if(net!==n)return;conn=true;netErr='';try{c.send({t:'p',p:mine})}catch(e){}render()});
+  c.on('data',m=>{if(net!==n||!m||m.t!=='all'||!m.m||typeof m.m!=='object')return;const o={};for(const k in m.m)if(k!==n.p.id&&m.m[k]&&typeof m.m[k]==='object')o[k]=m.m[k];others=o;rebuild();sync()});
+  const lost=()=>{if(net!==n||n.c!==c)return;n.c=null;conn=false;others={};rebuild();render();setTimeout(()=>{if(net===n&&!n.c)dial(n)},2000)};
+  c.on('close',lost);c.on('error',lost);
+}
+function wake(){try{if(!wl&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{wl=w;w.addEventListener('release',()=>{wl=null})}).catch(()=>{})}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wl=null;if(mode==='online')wake()}});
+
+/* ---------- boot ---------- */
+restore(store.get('dbug'));
+setP({id:me.pid,...(me.nm?{nm:me.nm}:{}),...(me.tb?{tb:me.tb}:{})});
+if(mode==='online'&&me.tb){if(isHost&&S){publish();openHub(me.tb,false)}else openClient()}
+cur='';render();
+if(my.code&&my.r){const m=my;hash(me.pid,m.r,m.d,m.s).then(h=>{if(h&&my===m)setP({cm:{r:m.r,h}})})}
+setInterval(sync,2000);
+}
+</script>
+</body>
+</html>
